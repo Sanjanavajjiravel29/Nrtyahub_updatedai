@@ -29,7 +29,7 @@ Because `AI_Updated/` is the root of the `Nrtyahub_updatedai` Git repository:
 - **Required Environment Variables**:
   - `AI_UPDATED_RUNTIME_DIR=/var/data`
   - `AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL=true`
-  - `AI_UPDATED_MAX_UPLOAD_MB=50`
+  - `AI_UPDATED_MAX_UPLOAD_MB=100`
   - `AI_UPDATED_APP_TOKEN=<generate a strong random secret>` (optional; when set, Android must pass `-PappApiToken=<same token>` at build time)
 
 All 5 reference videos (`reference_videos/Tatta_Adavu_1.mp4`–`5.mp4`), the approved criteria (`criteria/tatta_adavu_curriculum.json`), the MediaPipe pose model (`models/pose_landmarker_full.task`), and the Lesson 1 reference feature cache (`cache/tatta_adavu_1_ref_features.json`) are packaged inside the container image from the repository root. SQLite progress (`data/practice_progress.db`) persists on `/var/data`, isolated per student via `X-Student-Id`.

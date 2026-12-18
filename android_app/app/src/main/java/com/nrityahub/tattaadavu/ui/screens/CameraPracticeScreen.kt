@@ -12,6 +12,7 @@ import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -315,6 +316,9 @@ fun CameraPracticeScreen(
                                 val nextMuted = !isVoiceCoachMuted
                                 isVoiceCoachMuted = nextMuted
                                 voiceSpeaker.setMuted(nextMuted)
+                                if (!nextMuted) {
+                                    voiceSpeaker.speak("Voice guide on.")
+                                }
                             }
                         ) {
                             Icon(
@@ -377,7 +381,13 @@ fun CameraPracticeScreen(
                             it.surfaceProvider = previewView.surfaceProvider
                         }
                         val recorder = Recorder.Builder()
-                            .setQualitySelector(QualitySelector.from(Quality.HD))
+                            .setQualitySelector(
+                                QualitySelector.from(
+                                    Quality.SD,
+                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                )
+                            )
+                            .setTargetVideoEncodingBitRate(1_500_000)
                             .build()
                         val vc = VideoCapture.withOutput(recorder)
                         videoCapture = vc

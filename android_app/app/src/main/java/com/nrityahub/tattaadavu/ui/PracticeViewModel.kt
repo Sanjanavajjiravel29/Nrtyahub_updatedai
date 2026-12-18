@@ -2,6 +2,7 @@ package com.nrityahub.tattaadavu.ui
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nrityahub.tattaadavu.BuildConfig
@@ -87,11 +88,16 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         errorMessage = null
                     )
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("PracticeViewModel", "Failed to load curriculum from $internalBaseUrl", e)
                 _uiState.update {
                     it.copy(
                         isLoadingCurriculum = false,
-                        errorMessage = "Unable to load your lessons right now. Please try again."
+                        errorMessage = IsolatedBackendClient.formatUserErrorMessage(
+                            action = "Unable to load lessons",
+                            baseUrl = internalBaseUrl,
+                            error = e
+                        )
                     )
                 }
             }
@@ -119,11 +125,16 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         errorMessage = null
                     )
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("PracticeViewModel", "Failed to evaluate recording at $internalBaseUrl", e)
                 _uiState.update {
                     it.copy(
                         isEvaluating = false,
-                        errorMessage = "We could not review that recording. Please try again."
+                        errorMessage = IsolatedBackendClient.formatUserErrorMessage(
+                            action = "Could not evaluate recording",
+                            baseUrl = internalBaseUrl,
+                            error = e
+                        )
                     )
                 }
             }

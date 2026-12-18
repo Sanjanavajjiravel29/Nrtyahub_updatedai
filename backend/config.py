@@ -34,7 +34,7 @@ SERVICE_PORT = int(os.environ.get("PORT", "8010"))
 IS_RENDER = os.environ.get("RENDER", "").lower() == "true"
 
 # Security & request limits
-MAX_UPLOAD_BYTES = int(os.environ.get("AI_UPDATED_MAX_UPLOAD_MB", "50")) * 1024 * 1024
+MAX_UPLOAD_BYTES = int(os.environ.get("AI_UPDATED_MAX_UPLOAD_MB", "100")) * 1024 * 1024
 MIN_UPLOAD_BYTES = 1024
 DELETE_UPLOAD_AFTER_EVAL = os.environ.get("AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL", "true").lower() == "true"
 APP_API_TOKEN = os.environ.get("AI_UPDATED_APP_TOKEN", "").strip()

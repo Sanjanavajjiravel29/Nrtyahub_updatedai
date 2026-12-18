@@ -17,6 +17,6 @@ services:
       - key: AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL
         value: "true"
       - key: AI_UPDATED_MAX_UPLOAD_MB
-        value: "50"
+        value: "100"
       - key: AI_UPDATED_APP_TOKEN
         generateValue: true

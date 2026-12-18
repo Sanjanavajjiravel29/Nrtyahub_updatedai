@@ -1,16 +1,20 @@
 package com.nrityahub.tattaadavu
 
 import com.nrityahub.tattaadavu.audio.ReferenceAudioUiState
+import com.nrityahub.tattaadavu.data.BackendHttpException
+import com.nrityahub.tattaadavu.data.BackendParseException
 import com.nrityahub.tattaadavu.data.CriterionEvaluationResult
 import com.nrityahub.tattaadavu.data.EvaluationDetail
 import com.nrityahub.tattaadavu.data.IsolatedBackendClient
 import com.nrityahub.tattaadavu.data.JsonParsers
 import com.nrityahub.tattaadavu.data.StudentFeedbackMapper
+import org.json.JSONException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.ConnectException
 
 class JsonParsersTest {
 
@@ -288,5 +292,164 @@ class JsonParsersTest {
         )
         assertEquals("student-abc-123", headersNoToken["X-Student-Id"])
         assertFalse(headersNoToken.containsKey("X-App-Token"))
+    }
+
+    @Test
+    fun parseCurriculum_handlesActualBackendPayloadWithNullFieldsAndExtraMetadata() {
+        val backendPayload = """
+            {
+              "curriculum_title": "Tatta Adavu — Teacher-Approved MediaPipe + FastDTW Practice",
+              "unlock_rule": {
+                "min_stars_to_unlock": 4,
+                "unlock_stars_range": [4, 5],
+                "retry_stars_range": [0, 3],
+                "uncertain_penalty": false,
+                "star_thresholds_pct": {"5": 88.0, "4": 74.0},
+                "thresholds_note": "Configurable until teacher-validated."
+              },
+              "lessons": [
+                {
+                  "lesson_number": 1,
+                  "slug": "tatta-adavu-1",
+                  "title": "Lesson 1: Tatta Adavu — Step 1",
+                  "sollukattu": "Tai Ya Tai Hi (Thalam & Sollukattu)",
+                  "description": "Step 1",
+                  "reference_video_filename": "Tatta_Adavu_1.mp4",
+                  "reference_video_url": "/reference_videos/Tatta_Adavu_1.mp4",
+                  "reference_available_on_disk": true,
+                  "status": "ACTIVE",
+                  "is_active": true,
+                  "is_unlocked": true,
+                  "unlock_state": "ACTIVE",
+                  "lesson1_prerequisite_met": true,
+                  "unlock_note": "Completed with 4+ stars.",
+                  "min_stars_to_unlock": 4,
+                  "best_stars": 5,
+                  "approved_criteria_count": 7,
+                  "scorable_criteria_count": 4,
+                  "unmeasured_criteria_count": 3,
+                  "timing_requirements": [
+                    {
+                      "key": "thalam_sollukattu_sync",
+                      "title": "Thalam & Sollukattu Synchronization",
+                      "requirement": "Sync with Thalam",
+                      "status": "REQUIRES_VALIDATED_TIMING_INPUT",
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "lesson_number": 3,
+                  "slug": "tatta-adavu-3",
+                  "title": "Lesson 3: Tatta Adavu — Step 3",
+                  "sollukattu": null,
+                  "description": null,
+                  "reference_video_filename": "Tatta_Adavu_3.mp4",
+                  "reference_video_url": null,
+                  "reference_available_on_disk": true,
+                  "status": "LOCKED_AWAITING_CRITERIA",
+                  "is_active": false,
+                  "is_unlocked": false,
+                  "unlock_state": "LOCKED",
+                  "lesson1_prerequisite_met": false,
+                  "unlock_note": "Locked",
+                  "min_stars_to_unlock": 4,
+                  "best_stars": 0,
+                  "approved_criteria_count": 0,
+                  "scorable_criteria_count": 0,
+                  "unmeasured_criteria_count": 0,
+                  "timing_requirements": [
+                    {
+                      "key": "step3_continuous_alternation",
+                      "title": "Step 3 Timing",
+                      "requirement": "Continuous movement",
+                      "status": "LOCKED_UNTIL_STEP3_CRITERIA_SUPPLIED"
+                    }
+                  ]
+                }
+              ],
+              "active_lesson": {
+                "lesson_number": 1,
+                "title": "Lesson 1: Tatta Adavu — Step 1",
+                "sollukattu": "Tai Ya Tai Hi (Thalam & Sollukattu)",
+                "description": "Step 1",
+                "reference_video_url": "/reference_videos/Tatta_Adavu_1.mp4",
+                "min_stars_to_unlock": 4,
+                "approved_criteria": [
+                  {
+                    "criterion_key": "head_position",
+                    "criterion_name": "7. Head Position",
+                    "approved_requirement": "Head straight",
+                    "enabled_for_scoring": true,
+                    "requires_calibration": true,
+                    "calibration_status": "CONFIGURABLE_UNTIL_VALIDATED",
+                    "weight": null,
+                    "uncertain_feedback": "Not penalized"
+                  }
+                ],
+                "timing_requirements": []
+              },
+              "lesson_1_progress": {
+                "lesson_number": 1,
+                "best_stars": 5,
+                "latest_stars": null,
+                "attempts_count": 2,
+                "unlocked_next_step": true,
+                "last_status": "UNCERTAIN",
+                "updated_at": null
+              },
+              "recent_attempts": [
+                {
+                  "id": 2,
+                  "lesson_number": 1,
+                  "assessment_status": "UNCERTAIN",
+                  "confidence_status": "UNCERTAIN",
+                  "detection_confidence": 0.0,
+                  "stars_awarded": null,
+                  "overall_score": null,
+                  "step_passed": false,
+                  "snapshot_url": null,
+                  "created_at": "2026-12-17T08:14:28+00:00"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = JsonParsers.parseCurriculum(backendPayload)
+        assertEquals(2, parsed.lessons.size)
+        assertNull(parsed.lessons[0].timingRequirements[0].note)
+        assertNull(parsed.lessons[1].sollukattu)
+        assertNull(parsed.lessons[1].description)
+        assertEquals(5, parsed.lesson1Progress.bestStars)
+        assertNull(parsed.lesson1Progress.latestStars)
+        assertEquals(1, parsed.recentAttempts.size)
+        assertNull(parsed.recentAttempts[0].starsAwarded)
+        assertNull(parsed.recentAttempts[0].snapshotUrl)
+    }
+
+    @Test
+    fun errorFormatting_surfacesActualHttpParseAndConnectionCauses() {
+        val httpMsg = IsolatedBackendClient.formatUserErrorMessage(
+            action = "Unable to load lessons",
+            baseUrl = "https://example.onrender.com",
+            error = BackendHttpException(401, "/api/curriculum", "Unauthorized client request.")
+        )
+        assertTrue(httpMsg.contains("401"))
+        assertTrue(httpMsg.contains("Unauthorized client request."))
+
+        val parseMsg = IsolatedBackendClient.formatUserErrorMessage(
+            action = "Unable to load lessons",
+            baseUrl = "http://127.0.0.1:8010",
+            error = BackendParseException("/api/curriculum", JSONException("Missing 'lessons' array"))
+        )
+        assertTrue(parseMsg.contains("Missing 'lessons' array"))
+
+        val connMsg = IsolatedBackendClient.formatUserErrorMessage(
+            action = "Unable to load lessons",
+            baseUrl = "http://127.0.0.1:8010",
+            error = ConnectException("Failed to connect to /127.0.0.1:8010")
+        )
+        assertTrue(connMsg.contains("ConnectException"))
+        assertTrue(connMsg.contains("adb reverse tcp:8010 tcp:8010"))
     }
 }
