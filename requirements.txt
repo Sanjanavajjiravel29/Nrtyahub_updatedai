@@ -1,7 +1,7 @@
 fastapi>=0.115.0
-uvicorn>=0.30.0
-mediapipe>=1.2.3
-opencv-contrib-python>=4.10.0
-numpy>=2.0.0
+uvicorn[standard]>=0.30.0
+mediapipe>=0.10.21
+opencv-python-headless>=4.10.0
+numpy>=1.26.4
 fastdtw>=0.3.4
 scipy>=1.14.0

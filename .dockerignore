@@ -1,0 +1,16 @@
+android_app/
+tests/
+data/
+uploads/
+snapshots/
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+.git/
+*.apk
+*.aab
+*.db
+*.sqlite*

@@ -1,11 +1,15 @@
 package com.nrityahub.tattaadavu.audio
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /**
  * Pure state helper for synchronized Thalam & Sollukattu reference audio controls.
@@ -24,13 +28,24 @@ data class ReferenceAudioUiState(
  * Wraps Media3 ExoPlayer to stream ONLY the audio track from the existing Tatta Adavu 1
  * reference video while CameraX records simultaneously.
  */
+@OptIn(UnstableApi::class)
 class ReferenceAudioController(
     context: Context,
     referenceVideoUrl: String,
+    requestHeaders: Map<String, String> = emptyMap(),
     private val onPlayingChanged: (Boolean) -> Unit,
     private val onReadyChanged: (Boolean) -> Unit
 ) {
-    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build().apply {
+    private val player: ExoPlayer = run {
+        val httpFactory = DefaultHttpDataSource.Factory().apply {
+            if (requestHeaders.isNotEmpty()) {
+                setDefaultRequestProperties(requestHeaders)
+            }
+        }
+        ExoPlayer.Builder(context.applicationContext)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .build()
+    }.apply {
         val attrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)

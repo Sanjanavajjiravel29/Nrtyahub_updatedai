@@ -285,9 +285,11 @@ class TestApprovedTattaAdavu1(unittest.TestCase):
 
         srv_tmp = tempfile.TemporaryDirectory()
         srv_env = os.environ.copy()
+        srv_env["AI_UPDATED_RUNTIME_DIR"] = srv_tmp.name
         srv_env["AI_UPDATED_DATA_DIR"] = str(Path(srv_tmp.name) / "data")
         srv_env["AI_UPDATED_UPLOADS_DIR"] = str(Path(srv_tmp.name) / "uploads")
         srv_env["AI_UPDATED_SNAPSHOTS_DIR"] = str(Path(srv_tmp.name) / "snapshots")
+        srv_env["AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL"] = "true"
 
         proc = subprocess.Popen(
             [
@@ -350,7 +352,11 @@ class TestApprovedTattaAdavu1(unittest.TestCase):
                 req_clip = urllib.request.Request(
                     f"{base_url}/api/evaluate?lesson_number=1",
                     data=clip_path.read_bytes(),
-                    headers={"Content-Type": "video/mp4", "X-Filename": "clip_l1.mp4"},
+                    headers={
+                        "Content-Type": "video/mp4",
+                        "X-Filename": "clip_l1.mp4",
+                        "X-Student-Id": "student_cloud_a",
+                    },
                     method="POST",
                 )
                 with urllib.request.urlopen(req_clip, timeout=30) as resp:
@@ -358,7 +364,124 @@ class TestApprovedTattaAdavu1(unittest.TestCase):
                     payload = json.loads(resp.read().decode("utf-8"))
                     self.assertEqual(payload["evaluation"]["assessment_status"], "EVALUATED")
                     self.assertEqual(len(payload["evaluation"]["criteria_results"]), 7)
-                    self.assertIsNotNone(payload["snapshot_url"])
+                    self.assertIsNone(payload["snapshot_url"])
+
+                # Uploaded temporary student video must be deleted after evaluation
+                remaining_uploads = list((Path(srv_tmp.name) / "uploads").glob("*"))
+                self.assertEqual(remaining_uploads, [])
+
+                # Student progress isolation: student B has 0 stars while student A keeps recorded stars
+                req_b = urllib.request.Request(
+                    f"{base_url}/api/curriculum",
+                    headers={"X-Student-Id": "student_cloud_b"},
+                )
+                with urllib.request.urlopen(req_b, timeout=5) as resp_b:
+                    curr_b = json.loads(resp_b.read().decode("utf-8"))
+                    self.assertEqual(curr_b["lesson_1_progress"]["best_stars"], 0)
+                    self.assertEqual(curr_b["recent_attempts"], [])
+
+                # Invalid non-video payload must be rejected cleanly with HTTP 415
+                req_invalid = urllib.request.Request(
+                    f"{base_url}/api/evaluate?lesson_number=1",
+                    data=b"not-a-valid-mp4-video-payload" * 100,
+                    headers={"Content-Type": "video/mp4", "X-Filename": "bad.mp4"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_bad:
+                    urllib.request.urlopen(req_invalid, timeout=5)
+                self.assertEqual(ctx_bad.exception.code, 415)
+
+                # /snapshots endpoint must NOT expose student imagery publicly
+                with self.assertRaises(urllib.error.HTTPError) as ctx_snap:
+                    urllib.request.urlopen(f"{base_url}/snapshots/anything.jpg", timeout=5)
+                self.assertEqual(ctx_snap.exception.code, 404)
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+            srv_tmp.cleanup()
+
+    def test_09_cloud_token_auth_and_deployment_assets(self):
+        # All 5 reference videos, MediaPipe model, prebuilt cache, and Render assets must exist
+        for idx in range(1, 6):
+            self.assertTrue((config.REFERENCE_VIDEOS_DIR / f"Tatta_Adavu_{idx}.mp4").is_file())
+        self.assertTrue(config.POSE_MODEL_PATH.is_file())
+        self.assertTrue(config.PREBUILT_REF_1_CACHE_PATH.is_file())
+        dockerfile_path = config.AI_UPDATED_DIR / "Dockerfile"
+        render_yaml_path = config.AI_UPDATED_DIR / "render.yaml"
+        self.assertTrue(dockerfile_path.is_file())
+        self.assertTrue(render_yaml_path.is_file())
+        self.assertTrue((config.AI_UPDATED_DIR / ".dockerignore").is_file())
+        self.assertIn("rootDir: .", render_yaml_path.read_text(encoding="utf-8"))
+        for line in dockerfile_path.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("COPY "):
+                src_rel = line.strip().split()[1]
+                self.assertTrue((config.AI_UPDATED_DIR / src_rel).exists(), f"Missing Dockerfile COPY source: {src_rel}")
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+
+        srv_tmp = tempfile.TemporaryDirectory()
+        srv_env = os.environ.copy()
+        srv_env["AI_UPDATED_RUNTIME_DIR"] = srv_tmp.name
+        srv_env["AI_UPDATED_APP_TOKEN"] = "cloud-secret-token-42"
+
+        proc = subprocess.Popen(
+            [
+                sys.executable, "-m", "uvicorn", "AI_Updated.backend.app:app",
+                "--host", "127.0.0.1", "--port", str(port),
+            ],
+            cwd=str(ROOT_DIR),
+            env=srv_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        base_url = f"http://127.0.0.1:{port}"
+        try:
+            healthy = False
+            for _ in range(40):
+                try:
+                    with urllib.request.urlopen(f"{base_url}/api/health", timeout=2) as resp:
+                        if resp.status == 200:
+                            health_json = json.loads(resp.read().decode("utf-8"))
+                            self.assertTrue(health_json["reference_videos_ready"])
+                            self.assertNotIn("isolated_root", health_json)
+                            healthy = True
+                            break
+                except Exception:
+                    time.sleep(0.4)
+            self.assertTrue(healthy)
+
+            # Unauthenticated curriculum request must return 401 when APP_TOKEN is configured
+            with self.assertRaises(urllib.error.HTTPError) as ctx_unauth:
+                urllib.request.urlopen(f"{base_url}/api/curriculum", timeout=5)
+            self.assertEqual(ctx_unauth.exception.code, 401)
+
+            # Authenticated request succeeds
+            req_auth = urllib.request.Request(
+                f"{base_url}/api/curriculum",
+                headers={"X-App-Token": "cloud-secret-token-42", "X-Student-Id": "s1"},
+            )
+            with urllib.request.urlopen(req_auth, timeout=5) as resp_ok:
+                self.assertEqual(resp_ok.status, 200)
+
+            # Oversized upload rejected with 413
+            req_huge = urllib.request.Request(
+                f"{base_url}/api/evaluate?lesson_number=1",
+                data=b"small",
+                headers={
+                    "X-App-Token": "cloud-secret-token-42",
+                    "Content-Length": str((config.MAX_UPLOAD_BYTES or 50 * 1024 * 1024) + 1024),
+                },
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx_413:
+                urllib.request.urlopen(req_huge, timeout=5)
+            self.assertEqual(ctx_413.exception.code, 413)
         finally:
             proc.terminate()
             try:

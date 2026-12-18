@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 enum class AppScreen {
     CurriculumHome,
@@ -43,6 +44,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
 
     // Internal configuration for development/production backend URL; never exposed to students.
     internal val internalBaseUrl: String = IsolatedBackendClient.normalizeBaseUrl(BuildConfig.BACKEND_BASE_URL)
+    internal val studentId: String = prefs.getString("student_id", null)?.takeIf { it.isNotBlank() }
+        ?: UUID.randomUUID().toString().also { id -> prefs.edit().putString("student_id", id).apply() }
+    internal val requestHeaders: Map<String, String> = IsolatedBackendClient.defaultHeaders(studentId = studentId)
 
     private val _uiState = MutableStateFlow(
         PracticeUiState(
@@ -75,7 +79,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCurriculum = true, errorMessage = null) }
             try {
-                val curr = client.fetchCurriculum(internalBaseUrl)
+                val curr = client.fetchCurriculum(internalBaseUrl, studentId = studentId)
                 _uiState.update {
                     it.copy(
                         isLoadingCurriculum = false,
@@ -98,13 +102,13 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             _uiState.update { it.copy(isEvaluating = true, errorMessage = null) }
             try {
-                val response = client.evaluateVideo(internalBaseUrl, lessonNumber = 1, videoFile = videoFile)
+                val response = client.evaluateVideo(internalBaseUrl, lessonNumber = 1, videoFile = videoFile, studentId = studentId)
                 val currentCurr = _uiState.value.curriculum
                 val updatedCurr = currentCurr?.copy(
                     lessons = response.lessons,
                     lesson1Progress = response.progress,
                     recentAttempts = response.recentAttempts
-                ) ?: runCatching { client.fetchCurriculum(internalBaseUrl) }.getOrNull()
+                ) ?: runCatching { client.fetchCurriculum(internalBaseUrl, studentId = studentId) }.getOrNull()
 
                 _uiState.update {
                     it.copy(

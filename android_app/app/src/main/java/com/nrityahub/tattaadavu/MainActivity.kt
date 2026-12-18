@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
                                 LessonReferenceScreen(
                                     baseUrl = vm.internalBaseUrl,
                                     lesson = active,
+                                    requestHeaders = vm.requestHeaders,
                                     onBack = { vm.navigateTo(AppScreen.CurriculumHome) },
                                     onPractiseWithCamera = { vm.navigateTo(AppScreen.CameraPractice) }
                                 )
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                             baseUrl = vm.internalBaseUrl,
                             referenceVideoUrl = state.curriculum?.activeLesson?.referenceVideoUrl
                                 ?: "/reference_videos/Tatta_Adavu_1.mp4",
+                            requestHeaders = vm.requestHeaders,
                             isEvaluating = state.isEvaluating,
                             errorMessage = state.errorMessage,
                             onBack = { vm.navigateTo(AppScreen.CurriculumHome) },

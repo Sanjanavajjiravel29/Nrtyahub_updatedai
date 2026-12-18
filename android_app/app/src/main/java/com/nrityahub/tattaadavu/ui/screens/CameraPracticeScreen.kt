@@ -113,6 +113,7 @@ import java.util.concurrent.Executors
 fun CameraPracticeScreen(
     baseUrl: String,
     referenceVideoUrl: String,
+    requestHeaders: Map<String, String> = emptyMap(),
     isEvaluating: Boolean,
     errorMessage: String?,
     onBack: () -> Unit,
@@ -184,10 +185,11 @@ fun CameraPracticeScreen(
         IsolatedBackendClient.resolveUrl(baseUrl, referenceVideoUrl)
     }
 
-    val audioController = remember(resolvedRefUrl) {
+    val audioController = remember(resolvedRefUrl, requestHeaders) {
         ReferenceAudioController(
             context = context,
             referenceVideoUrl = resolvedRefUrl,
+            requestHeaders = requestHeaders,
             onPlayingChanged = { playing ->
                 audioState = audioState.copy(isPlaying = playing)
             },

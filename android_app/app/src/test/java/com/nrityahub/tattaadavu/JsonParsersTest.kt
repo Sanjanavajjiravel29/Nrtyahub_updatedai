@@ -263,4 +263,30 @@ class JsonParsersTest {
             IsolatedBackendClient.resolveUrl("http://127.0.0.1:8010", "/reference_videos/Tatta_Adavu_1.mp4")
         )
     }
+
+    @Test
+    fun cloudConfig_resolvesHttpsUrlsAndBuildsStudentAuthHeaders() {
+        val httpsBase = IsolatedBackendClient.normalizeBaseUrl("https://nrityahub-ai.onrender.com/")
+        assertEquals("https://nrityahub-ai.onrender.com", httpsBase)
+        assertTrue(IsolatedBackendClient.isHttpsUrl(httpsBase))
+        assertFalse(IsolatedBackendClient.isHttpsUrl("http://127.0.0.1:8010"))
+        assertEquals(
+            "https://nrityahub-ai.onrender.com/reference_videos/Tatta_Adavu_1.mp4",
+            IsolatedBackendClient.resolveUrl(httpsBase, "/reference_videos/Tatta_Adavu_1.mp4")
+        )
+
+        val headersWithToken = IsolatedBackendClient.defaultHeaders(
+            studentId = "student-abc-123",
+            appToken = "secret-token-xyz"
+        )
+        assertEquals("student-abc-123", headersWithToken["X-Student-Id"])
+        assertEquals("secret-token-xyz", headersWithToken["X-App-Token"])
+
+        val headersNoToken = IsolatedBackendClient.defaultHeaders(
+            studentId = "student-abc-123",
+            appToken = ""
+        )
+        assertEquals("student-abc-123", headersNoToken["X-Student-Id"])
+        assertFalse(headersNoToken.containsKey("X-App-Token"))
+    }
 }

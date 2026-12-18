@@ -19,24 +19,46 @@ c:\xampp\htdocs\nrityahub_backend\ai_service\.venv\Scripts\python.exe -m uvicorn
 ```
 Open `http://127.0.0.1:8010/`.
 
+## Render Cloud Deployment (`https://github.com/Sanjanavajjiravel29/Nrtyahub_updatedai`)
+Because `AI_Updated/` is the root of the `Nrtyahub_updatedai` Git repository:
+- **Runtime**: Docker (`Dockerfile`)
+- **Root Directory**: `.`
+- **Dockerfile Path**: `./Dockerfile`
+- **Persistent Disk Mount Path**: `/var/data` (1 GB minimum)
+- **Health Check Path**: `/api/health`
+- **Required Environment Variables**:
+  - `AI_UPDATED_RUNTIME_DIR=/var/data`
+  - `AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL=true`
+  - `AI_UPDATED_MAX_UPLOAD_MB=50`
+  - `AI_UPDATED_APP_TOKEN=<generate a strong random secret>` (optional; when set, Android must pass `-PappApiToken=<same token>` at build time)
+
+All 5 reference videos (`reference_videos/Tatta_Adavu_1.mp4`–`5.mp4`), the approved criteria (`criteria/tatta_adavu_curriculum.json`), the MediaPipe pose model (`models/pose_landmarker_full.task`), and the Lesson 1 reference feature cache (`cache/tatta_adavu_1_ref_features.json`) are packaged inside the container image from the repository root. SQLite progress (`data/practice_progress.db`) persists on `/var/data`, isolated per student via `X-Student-Id`.
+
 ## Run Independent Backend Tests
 ```powershell
 c:\xampp\htdocs\nrityahub_backend\ai_service\.venv\Scripts\python.exe -m unittest discover -s AI_Updated/tests -v
 ```
 
 ## Native Android App (`AI_Updated/android_app/`)
-1. Start the isolated FastAPI backend:
-```powershell
-c:\xampp\htdocs\nrityahub_backend\ai_service\.venv\Scripts\python.exe -m uvicorn AI_Updated.backend.app:app --host 127.0.0.1 --port 8010
-```
-2. Build the debug APK & run unit tests:
+### Cloud Production / HTTPS Build (once Render URL is known)
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-Set-Location AI_Updated\android_app
-& "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.6.0-bin\42k10rwplmzkhuboz9kdazi7s\gradle-9.6.0\bin\gradle.bat" testDebugUnitTest assembleDebug --no-daemon
+& "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.6.0-bin\42k10rwplmzkhuboz9kdazi7s\gradle-9.6.0\bin\gradle.bat" -p AI_Updated\android_app testDebugUnitTest assembleDebug `
+  -PbackendBaseUrl="https://YOUR-ACTUAL-RENDER-SERVICE.onrender.com" `
+  -PappApiToken="YOUR_AI_UPDATED_APP_TOKEN" --no-daemon
 ```
-3. Connect an Android phone with USB debugging enabled, forward port `8010`, install, and launch:
+For a signed release APK (`assembleRelease`), release builds enforce `https://` and disallow `127.0.0.1` / `localhost`.
+
+### Local USB Testing (`adb reverse`)
+1. Start the isolated FastAPI backend locally on port `8010`.
+2. Build & run tests without `-PbackendBaseUrl` (debug defaults to `http://127.0.0.1:8010`):
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+& "$env:USERPROFILE\.gradle\wrapper\dists\gradle-9.6.0-bin\42k10rwplmzkhuboz9kdazi7s\gradle-9.6.0\bin\gradle.bat" -p AI_Updated\android_app testDebugUnitTest assembleDebug --no-daemon
+```
+3. Forward port `8010`, install, and launch:
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8010 tcp:8010

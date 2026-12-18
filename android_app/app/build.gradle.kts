@@ -16,9 +16,13 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val configuredBackendUrl = (project.findProperty("backendBaseUrl") as String?)
-            ?: "http://127.0.0.1:8010"
-        buildConfigField("String", "BACKEND_BASE_URL", "\"$configuredBackendUrl\"")
+        val configuredBackendUrl = ((project.findProperty("backendBaseUrl") as String?) ?: "")
+            .trim()
+            .trimEnd('/')
+        val debugBackendUrl = configuredBackendUrl.ifEmpty { "http://127.0.0.1:8010" }
+        val configuredAppToken = ((project.findProperty("appApiToken") as String?) ?: "").trim()
+
+        buildConfigField("String", "APP_API_TOKEN", "\"$configuredAppToken\"")
     }
 
     androidResources {
@@ -26,7 +30,30 @@ android {
     }
 
     buildTypes {
+        val configuredBackendUrl = ((project.findProperty("backendBaseUrl") as String?) ?: "")
+            .trim()
+            .trimEnd('/')
+        val debugBackendUrl = configuredBackendUrl.ifEmpty { "http://127.0.0.1:8010" }
+
+        debug {
+            buildConfigField("String", "BACKEND_BASE_URL", "\"$debugBackendUrl\"")
+        }
+
         release {
+            val isBuildingRelease = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            if (isBuildingRelease) {
+                val lower = configuredBackendUrl.lowercase()
+                val isLocal = lower.contains("127.0.0.1") || lower.contains("localhost")
+                if (!lower.startsWith("https://") || isLocal) {
+                    throw GradleException(
+                        "Release builds require an HTTPS cloud URL via -PbackendBaseUrl=https://<your-render-service>.onrender.com"
+                    )
+                }
+            }
+            val releaseBackendUrl = configuredBackendUrl.ifEmpty { "https://CONFIGURE_RENDER_URL_AT_BUILD" }
+            buildConfigField("String", "BACKEND_BASE_URL", "\"$releaseBackendUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

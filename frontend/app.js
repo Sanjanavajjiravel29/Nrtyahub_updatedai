@@ -12,6 +12,17 @@ const state = {
 
 const qs = (id) => document.getElementById(id);
 
+function getStudentHeaders() {
+  let studentId = localStorage.getItem("nrityahub_student_id");
+  if (!studentId) {
+    studentId = (window.crypto && typeof window.crypto.randomUUID === "function")
+      ? window.crypto.randomUUID()
+      : `web_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+    localStorage.setItem("nrityahub_student_id", studentId);
+  }
+  return { "X-Student-Id": studentId };
+}
+
 function showView(viewId) {
   ["viewHome", "viewLesson", "viewCamera", "viewLoading", "viewResult"].forEach((id) => {
     qs(id).classList.toggle("active", id === viewId);
@@ -138,7 +149,7 @@ function renderRecentAttempts(attempts) {
 }
 
 async function loadCurriculum() {
-  const res = await fetch("/api/curriculum");
+  const res = await fetch("/api/curriculum", { headers: getStudentHeaders() });
   const data = await res.json();
   state.curriculum = data;
 
@@ -288,6 +299,7 @@ async function submitVideoBlob(blob, filename = "practice.webm") {
     const res = await fetch("/api/evaluate?lesson_number=1", {
       method: "POST",
       headers: {
+        ...getStudentHeaders(),
         "Content-Type": blob.type || "video/webm",
         "X-Filename": filename,
       },

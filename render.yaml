@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: nrityahub-tatta-adavu-ai
+    runtime: docker
+    rootDir: .
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: nrityahub-ai-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: AI_UPDATED_RUNTIME_DIR
+        value: /var/data
+      - key: AI_UPDATED_DELETE_UPLOAD_AFTER_EVAL
+        value: "true"
+      - key: AI_UPDATED_MAX_UPLOAD_MB
+        value: "50"
+      - key: AI_UPDATED_APP_TOKEN
+        generateValue: true

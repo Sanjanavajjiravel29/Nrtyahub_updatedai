@@ -45,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.nrityahub.tattaadavu.data.ActiveLesson
 import com.nrityahub.tattaadavu.data.IsolatedBackendClient
@@ -54,10 +57,12 @@ import com.nrityahub.tattaadavu.ui.theme.IvoryCard
 import com.nrityahub.tattaadavu.ui.theme.LocalNrityaColors
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun LessonReferenceScreen(
     baseUrl: String,
     lesson: ActiveLesson,
+    requestHeaders: Map<String, String> = emptyMap(),
     onBack: () -> Unit,
     onPractiseWithCamera: () -> Unit
 ) {
@@ -69,12 +74,20 @@ fun LessonReferenceScreen(
 
     var isPlaying by remember { mutableStateOf(false) }
 
-    val exoPlayer = remember(videoUrl) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(videoUrl))
-            prepare()
-            playWhenReady = false
+    val exoPlayer = remember(videoUrl, requestHeaders) {
+        val httpFactory = DefaultHttpDataSource.Factory().apply {
+            if (requestHeaders.isNotEmpty()) {
+                setDefaultRequestProperties(requestHeaders)
+            }
         }
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .build()
+            .apply {
+                setMediaItem(MediaItem.fromUri(videoUrl))
+                prepare()
+                playWhenReady = false
+            }
     }
 
     DisposableEffect(exoPlayer) {

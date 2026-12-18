@@ -264,16 +264,23 @@ def get_or_build_lesson1_reference_features(
     extractor: Optional[MediaPipePoseExtractor] = None,
     force_rebuild: bool = False,
 ) -> Dict[str, Any]:
-    """Loads cached Lesson 1 reference features or extracts them from Tatta_Adavu_1.mp4."""
+    """Loads cached Lesson 1 reference features (preserving prebuilt image cache) or extracts from Tatta_Adavu_1.mp4."""
     cache_path = config.REF_1_CACHE_PATH
+    prebuilt_path = config.PREBUILT_REF_1_CACHE_PATH
     ref_video = config.REFERENCE_VIDEOS_DIR / "Tatta_Adavu_1.mp4"
 
-    if not force_rebuild and cache_path.is_file():
-        with open(cache_path, "r", encoding="utf-8") as fh:
-            cached = json.load(fh)
-        feats = cached.get("features", [])
-        if feats and "head_to_hip_v" in feats[0] and "world_knee_angle" in feats[0]:
-            return cached
+    if not force_rebuild:
+        for candidate in (cache_path, prebuilt_path):
+            if candidate.is_file():
+                with open(candidate, "r", encoding="utf-8") as fh:
+                    cached = json.load(fh)
+                feats = cached.get("features", [])
+                if feats and "head_to_hip_v" in feats[0] and "world_knee_angle" in feats[0]:
+                    if candidate != cache_path:
+                        cache_path.parent.mkdir(parents=True, exist_ok=True)
+                        with open(cache_path, "w", encoding="utf-8") as out_fh:
+                            json.dump(cached, out_fh)
+                    return cached
 
     if not ref_video.is_file():
         raise FileNotFoundError(f"Lesson 1 reference video missing: {ref_video}")

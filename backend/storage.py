@@ -1,4 +1,4 @@
-"""Isolated SQLite storage inside AI_Updated/data/practice_progress.db."""
+"""Isolated SQLite storage with per-student isolation and WAL durability."""
 
 import json
 import sqlite3
@@ -18,8 +18,10 @@ class IsolatedPracticeStorage:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
         try:
             yield conn
             conn.commit()
@@ -31,34 +33,84 @@ class IsolatedPracticeStorage:
 
     def _init_db(self) -> None:
         with self._connect() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS lesson_progress (
-                    lesson_number INTEGER PRIMARY KEY,
-                    best_stars INTEGER NOT NULL DEFAULT 0,
-                    latest_stars INTEGER NULL,
-                    attempts_count INTEGER NOT NULL DEFAULT 0,
-                    unlocked_next_step INTEGER NOT NULL DEFAULT 0,
-                    last_status TEXT NOT NULL DEFAULT 'NOT_STARTED',
-                    updated_at TEXT NOT NULL
-                );
+            # Check if legacy single-student schema exists and migrate cleanly without discarding progress.
+            lp_cols = [r["name"] for r in conn.execute("PRAGMA table_info(lesson_progress)").fetchall()]
+            if lp_cols and "student_key" not in lp_cols:
+                conn.executescript(
+                    """
+                    ALTER TABLE lesson_progress RENAME TO lesson_progress_legacy;
+                    CREATE TABLE lesson_progress (
+                        student_key TEXT NOT NULL DEFAULT 'default',
+                        lesson_number INTEGER NOT NULL,
+                        best_stars INTEGER NOT NULL DEFAULT 0,
+                        latest_stars INTEGER NULL,
+                        attempts_count INTEGER NOT NULL DEFAULT 0,
+                        unlocked_next_step INTEGER NOT NULL DEFAULT 0,
+                        last_status TEXT NOT NULL DEFAULT 'NOT_STARTED',
+                        updated_at TEXT NOT NULL,
+                        PRIMARY KEY (student_key, lesson_number)
+                    );
+                    INSERT INTO lesson_progress (
+                        student_key, lesson_number, best_stars, latest_stars,
+                        attempts_count, unlocked_next_step, last_status, updated_at
+                    )
+                    SELECT 'default', lesson_number, best_stars, latest_stars,
+                           attempts_count, unlocked_next_step, last_status, updated_at
+                    FROM lesson_progress_legacy;
+                    DROP TABLE lesson_progress_legacy;
+                    """
+                )
+            elif not lp_cols:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS lesson_progress (
+                        student_key TEXT NOT NULL DEFAULT 'default',
+                        lesson_number INTEGER NOT NULL,
+                        best_stars INTEGER NOT NULL DEFAULT 0,
+                        latest_stars INTEGER NULL,
+                        attempts_count INTEGER NOT NULL DEFAULT 0,
+                        unlocked_next_step INTEGER NOT NULL DEFAULT 0,
+                        last_status TEXT NOT NULL DEFAULT 'NOT_STARTED',
+                        updated_at TEXT NOT NULL,
+                        PRIMARY KEY (student_key, lesson_number)
+                    );
+                    """
+                )
 
-                CREATE TABLE IF NOT EXISTS practice_attempts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    lesson_number INTEGER NOT NULL,
-                    video_filename TEXT NOT NULL,
-                    assessment_status TEXT NOT NULL,
-                    confidence_status TEXT NOT NULL,
-                    detection_confidence REAL NULL,
-                    stars_awarded INTEGER NULL,
-                    overall_score REAL NULL,
-                    step_passed INTEGER NOT NULL DEFAULT 0,
-                    snapshot_url TEXT NULL,
-                    result_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                """
+            pa_cols = [r["name"] for r in conn.execute("PRAGMA table_info(practice_attempts)").fetchall()]
+            if pa_cols and "student_key" not in pa_cols:
+                conn.execute("ALTER TABLE practice_attempts ADD COLUMN student_key TEXT NOT NULL DEFAULT 'default';")
+            elif not pa_cols:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS practice_attempts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        student_key TEXT NOT NULL DEFAULT 'default',
+                        lesson_number INTEGER NOT NULL,
+                        video_filename TEXT NOT NULL,
+                        assessment_status TEXT NOT NULL,
+                        confidence_status TEXT NOT NULL,
+                        detection_confidence REAL NULL,
+                        stars_awarded INTEGER NULL,
+                        overall_score REAL NULL,
+                        step_passed INTEGER NOT NULL DEFAULT 0,
+                        snapshot_url TEXT NULL,
+                        result_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    );
+                    """
+                )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_attempts_student_lesson ON practice_attempts(student_key, lesson_number, id DESC);"
             )
+
+    @staticmethod
+    def _clean_student_key(student_key: Optional[str]) -> str:
+        raw = (student_key or "").strip()
+        if not raw:
+            return "default"
+        safe = "".join(ch for ch in raw if ch.isalnum() or ch in ("-", "_"))[:64]
+        return safe or "default"
 
     def record_attempt(
         self,
@@ -66,7 +118,9 @@ class IsolatedPracticeStorage:
         video_filename: str,
         eval_result: Dict[str, Any],
         snapshot_url: Optional[str],
+        student_key: str = "default",
     ) -> Dict[str, Any]:
+        s_key = self._clean_student_key(student_key)
         now = datetime.now(timezone.utc).isoformat()
         assessment_status = eval_result["assessment_status"]
         stars = eval_result.get("stars_awarded")
@@ -76,12 +130,13 @@ class IsolatedPracticeStorage:
             cur = conn.execute(
                 """
                 INSERT INTO practice_attempts (
-                    lesson_number, video_filename, assessment_status, confidence_status,
+                    student_key, lesson_number, video_filename, assessment_status, confidence_status,
                     detection_confidence, stars_awarded, overall_score, step_passed,
                     snapshot_url, result_json, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    s_key,
                     lesson_number,
                     video_filename,
                     assessment_status,
@@ -98,8 +153,8 @@ class IsolatedPracticeStorage:
             attempt_id = cur.lastrowid
 
             row = conn.execute(
-                "SELECT * FROM lesson_progress WHERE lesson_number = ?",
-                (lesson_number,),
+                "SELECT * FROM lesson_progress WHERE student_key = ? AND lesson_number = ?",
+                (s_key, lesson_number),
             ).fetchone()
 
             old_best = int(row["best_stars"]) if row else 0
@@ -107,7 +162,6 @@ class IsolatedPracticeStorage:
             old_unlocked = bool(row["unlocked_next_step"]) if row else False
 
             if assessment_status == "UNCERTAIN" or stars is None:
-                # Never penalize or lower best_stars on uncertain detection
                 new_best = old_best
                 new_latest = old_latest
                 new_unlocked = old_unlocked
@@ -121,10 +175,10 @@ class IsolatedPracticeStorage:
             conn.execute(
                 """
                 INSERT INTO lesson_progress (
-                    lesson_number, best_stars, latest_stars, attempts_count,
+                    student_key, lesson_number, best_stars, latest_stars, attempts_count,
                     unlocked_next_step, last_status, updated_at
-                ) VALUES (?, ?, ?, 1, ?, ?, ?)
-                ON CONFLICT(lesson_number) DO UPDATE SET
+                ) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+                ON CONFLICT(student_key, lesson_number) DO UPDATE SET
                     best_stars = excluded.best_stars,
                     latest_stars = excluded.latest_stars,
                     attempts_count = lesson_progress.attempts_count + 1,
@@ -132,7 +186,7 @@ class IsolatedPracticeStorage:
                     last_status = excluded.last_status,
                     updated_at = excluded.updated_at
                 """,
-                (lesson_number, new_best, new_latest, 1 if new_unlocked else 0, last_status, now),
+                (s_key, lesson_number, new_best, new_latest, 1 if new_unlocked else 0, last_status, now),
             )
 
         return {
@@ -143,16 +197,21 @@ class IsolatedPracticeStorage:
             "last_status": last_status,
         }
 
-    def get_best_stars_map(self) -> Dict[int, int]:
+    def get_best_stars_map(self, student_key: str = "default") -> Dict[int, int]:
+        s_key = self._clean_student_key(student_key)
         with self._connect() as conn:
-            rows = conn.execute("SELECT lesson_number, best_stars FROM lesson_progress").fetchall()
+            rows = conn.execute(
+                "SELECT lesson_number, best_stars FROM lesson_progress WHERE student_key = ?",
+                (s_key,),
+            ).fetchall()
         return {int(r["lesson_number"]): int(r["best_stars"]) for r in rows}
 
-    def get_lesson_progress(self, lesson_number: int) -> Dict[str, Any]:
+    def get_lesson_progress(self, lesson_number: int, student_key: str = "default") -> Dict[str, Any]:
+        s_key = self._clean_student_key(student_key)
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM lesson_progress WHERE lesson_number = ?",
-                (lesson_number,),
+                "SELECT * FROM lesson_progress WHERE student_key = ? AND lesson_number = ?",
+                (s_key, lesson_number),
             ).fetchone()
         if not row:
             return {
@@ -173,7 +232,13 @@ class IsolatedPracticeStorage:
             "updated_at": row["updated_at"],
         }
 
-    def list_recent_attempts(self, lesson_number: int = 1, limit: int = 10) -> List[Dict[str, Any]]:
+    def list_recent_attempts(
+        self,
+        lesson_number: int = 1,
+        limit: int = 10,
+        student_key: str = "default",
+    ) -> List[Dict[str, Any]]:
+        s_key = self._clean_student_key(student_key)
         with self._connect() as conn:
             rows = conn.execute(
                 """
@@ -181,11 +246,11 @@ class IsolatedPracticeStorage:
                        detection_confidence, stars_awarded, overall_score,
                        step_passed, snapshot_url, created_at
                 FROM practice_attempts
-                WHERE lesson_number = ?
+                WHERE student_key = ? AND lesson_number = ?
                 ORDER BY id DESC
                 LIMIT ?
                 """,
-                (lesson_number, limit),
+                (s_key, lesson_number, limit),
             ).fetchall()
         return [
             {
