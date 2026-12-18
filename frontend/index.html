@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NrityaHub • Tatta Adavu Practice</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="hero-banner">
+    <div class="hero-inner">
+      <div class="hero-text">
+        <p class="namaskaram">Namaskaram!</p>
+        <h1>Welcome to your Bharatanatyam Journey</h1>
+        <p class="tagline">"Learn, practise and shine one step at a time."</p>
+      </div>
+      <div class="hero-actions">
+        <div class="stars-summary-pill" aria-label="Best stars earned">
+          <span class="pill-caption">Best Stars</span>
+          <span class="pill-stars" id="bestStarsBadge">0 / 5 ★</span>
+        </div>
+        <button class="icon-btn" id="btnToggleTheme" type="button" title="Switch light or dark theme" aria-label="Switch light or dark theme">
+          ☀ / ☾
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <!-- VIEW 1: Home / Lesson Roadmap -->
+    <section class="view-section active" id="viewHome">
+      <div class="featured-lesson-card" id="featuredLessonCard">
+        <div class="featured-top">
+          <div>
+            <span class="lesson-badge">Available Now • Step 1</span>
+            <h2 id="homeLessonTitle">Tatta Adavu — Step 1</h2>
+            <p class="sollukattu-line" id="homeSollukattu">Tai Ya Tai Hi</p>
+          </div>
+          <div class="featured-stars">
+            <span class="stars-glyphs" id="homeBestStars">☆☆☆☆☆</span>
+            <span class="progress-note" id="homeProgressNote">Ready to begin</span>
+          </div>
+        </div>
+        <p class="gentle-copy">Watch the demonstration carefully, then record your practice to receive guided feedback and stars.</p>
+        <div class="action-row">
+          <button class="btn primary" id="btnOpenLesson1" type="button">Watch &amp; Practise</button>
+          <button class="btn secondary" id="btnQuickPractice" type="button">Open Camera</button>
+        </div>
+      </div>
+
+      <div class="lotus-divider" aria-hidden="true"><span>◆</span></div>
+
+      <section class="lessons-section">
+        <h2 class="section-heading">Your Tatta Adavu Journey</h2>
+        <div class="lesson-list" id="roadmapGrid"></div>
+      </section>
+
+      <section class="recent-section" id="recentSection">
+        <h2 class="section-heading">Recent Practice</h2>
+        <div class="recent-list" id="recentAttemptsList">
+          <p class="muted">No practice recorded yet. Start Step 1 whenever you are ready.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- VIEW 2: Lesson Reference Video -->
+    <section class="view-section" id="viewLesson">
+      <div class="subpage-header">
+        <button class="btn ghost" id="btnBackHomeFromLesson" type="button">← Back to Lessons</button>
+      </div>
+
+      <div class="surface-card">
+        <span class="lesson-badge">Step 1</span>
+        <h2 id="lessonTitle">Tatta Adavu — Step 1</h2>
+        <p class="sollukattu-line" id="lessonSollukattu">Tai Ya Tai Hi</p>
+
+        <div class="video-wrapper">
+          <video id="refVideo" playsinline preload="metadata" src="/reference_videos/Tatta_Adavu_1.mp4"></video>
+        </div>
+
+        <div class="video-controls-bar">
+          <button class="btn secondary" id="btnTogglePlay" type="button">Play Reference</button>
+          <button class="btn ghost" id="btnReplayRef" type="button">Replay from Start</button>
+        </div>
+
+        <p class="instruction-quote">Watch the reference carefully and practise the movement.</p>
+
+        <button class="btn primary full-width" id="btnStartPractice" type="button">Start Practice</button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Camera Practice & Recording -->
+    <section class="view-section" id="viewCamera">
+      <div class="subpage-header">
+        <button class="btn ghost" id="btnBackFromCamera" type="button">← Back</button>
+        <button class="btn secondary small" id="btnSwitchCamera" type="button">Switch Camera</button>
+      </div>
+
+      <div class="surface-card camera-card">
+        <div class="camera-stage">
+          <video id="previewVideo" autoplay muted playsinline></video>
+          <video id="recordedPlaybackVideo" controls playsinline class="hidden"></video>
+
+          <div class="rec-pill hidden" id="recIndicator">
+            <span class="rec-dot"></span> <span id="recTimer">00:00</span>
+          </div>
+          <div class="countdown-overlay hidden" id="countdownBanner">3</div>
+          <div class="framing-hint" id="framingHint">Stand so your full posture is comfortably visible</div>
+        </div>
+
+        <div class="camera-error hidden" id="cameraErrorBox"></div>
+
+        <div class="camera-actions" id="liveControls">
+          <button class="btn primary full-width" id="btnStartRecording" type="button">Start Recording</button>
+          <button class="btn danger full-width hidden" id="btnStopRecording" type="button">Stop Recording</button>
+        </div>
+
+        <div class="camera-actions two-col hidden" id="reviewControls">
+          <button class="btn secondary" id="btnRetakeRecording" type="button">Practise Again</button>
+          <button class="btn primary" id="btnSubmitEvaluation" type="button">Submit Practice</button>
+        </div>
+
+        <details class="file-fallback">
+          <summary>Or upload a recorded video</summary>
+          <div class="file-fallback-body">
+            <input type="file" id="fallbackFileInput" accept="video/mp4,video/webm,video/*" />
+            <button class="btn secondary small" id="btnEvaluateUploadedFile" type="button" disabled>Submit Selected Video</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Friendly Processing State -->
+    <section class="view-section" id="viewLoading">
+      <div class="surface-card centered-state">
+        <div class="spinner" aria-hidden="true"></div>
+        <h2>Reviewing your practice...</h2>
+        <p class="muted">Please wait a moment while we prepare your feedback and stars.</p>
+      </div>
+    </section>
+
+    <!-- VIEW 5: Friendly Feedback & Stars -->
+    <section class="view-section" id="viewResult">
+      <div class="result-hero-card" id="resultBanner">
+        <div class="result-stars" id="starsDisplay" aria-label="Earned stars"></div>
+        <h2 id="resultHeadline">Wonderful effort!</h2>
+        <p class="result-sub" id="resultSubtext">"You are improving. Keep practising!"</p>
+        <p class="result-outcome" id="resultOutcome"></p>
+      </div>
+
+      <div class="surface-card feedback-card" id="feedbackDetailsCard">
+        <div id="strengthsBlock"></div>
+        <div id="correctionsBlock"></div>
+      </div>
+
+      <div class="action-row two-col">
+        <button class="btn primary" id="btnRetrySameStep" type="button">Practise Again</button>
+        <button class="btn secondary" id="btnBackToLessons" type="button">Back to Lessons</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

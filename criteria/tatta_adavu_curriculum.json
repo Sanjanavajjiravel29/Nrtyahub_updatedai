@@ -1,0 +1,221 @@
+{
+  "curriculum_title": "Tatta Adavu — Teacher-Approved MediaPipe + FastDTW Practice",
+  "unlock_rule": {
+    "min_stars_to_unlock": 4,
+    "unlock_stars_range": [4, 5],
+    "retry_stars_range": [0, 3],
+    "uncertain_penalty": false,
+    "star_thresholds_pct": {
+      "5": 88.0,
+      "4": 74.0,
+      "3": 56.0,
+      "2": 36.0,
+      "1": 16.0
+    },
+    "thresholds_note": "Star percentage cutoffs and individual criterion tolerances are configurable until teacher-validated."
+  },
+  "lessons": [
+    {
+      "lesson_number": 1,
+      "slug": "tatta-adavu-1",
+      "title": "Lesson 1: Tatta Adavu — Step 1",
+      "sollukattu": "Tai Ya Tai Hi (Thalam & Sollukattu)",
+      "description": "Tatta Adavu Lesson 1 evaluated strictly against the seven teacher-approved criteria using MediaPipe landmark detection and FastDTW temporal alignment.",
+      "reference_video_filename": "Tatta_Adavu_1.mp4",
+      "status": "ACTIVE",
+      "is_unlocked_by_default": true,
+      "min_stars_to_unlock": 4,
+      "camera_calibration": {
+        "is_calibrated": false,
+        "pixels_per_cm": null,
+        "note": "No physical camera calibration provided; physical distance criteria (three-finger leg gap) remain unmeasured."
+      },
+      "face_model": {
+        "face_landmarker_available": false,
+        "note": "Only MediaPipe PoseLandmarker is configured in AI_Updated/models/; smile/pleasant facial expression remains unmeasured."
+      },
+      "approved_criteria": [
+        {
+          "criterion_key": "leg_turnout",
+          "criterion_name": "1. Leg Turnout (180°)",
+          "approved_requirement": "Legs must be turned out to 180 degrees. Do not award full marks based on an unreliable camera estimate.",
+          "measurement_method": "mediapipe_pose_estimate_only",
+          "enabled_for_scoring": false,
+          "requires_calibration": true,
+          "calibration_status": "UNRELIABLE_SINGLE_CAMERA_2D",
+          "weight": null,
+          "uncertain_feedback": "Single-camera 2D MediaPipe Pose cannot reliably verify 180-degree external leg turnout. Marked unmeasured/requires calibration (not penalized and full marks are not auto-awarded).",
+          "suggested_next_action": "Verify 180-degree leg turnout visually in a mirror or with multi-angle/calibrated capture."
+        },
+        {
+          "criterion_key": "araimandi_depth",
+          "criterion_name": "2. Araimandi Depth (15% of Vertical Head-to-Hip)",
+          "approved_requirement": "Araimandi depth must be 15% of the dancer's vertical head-to-hip measurement. Detect head and hip landmarks using MediaPipe, evaluate vertical lowering of the hip, and validate before using for star scoring.",
+          "measurement_method": "mediapipe_head_to_hip_lowering",
+          "enabled_for_scoring": true,
+          "requires_validation": true,
+          "calibration_status": "TEACHER_TARGET_15PCT_CONFIGURABLE_TOLERANCE",
+          "target_lowering_ratio": 0.15,
+          "tolerance_ratio": 0.06,
+          "max_head_to_hip_cv": 0.08,
+          "max_ankle_shift_ratio": 0.12,
+          "min_baseline_frames": 4,
+          "weight": null,
+          "positive_feedback": "Validated Araimandi depth! Vertical hip lowering matched the teacher-approved 15% head-to-hip target.",
+          "corrective_feedback": "Vertical hip lowering did not match the 15% head-to-hip Araimandi depth target.",
+          "unvalidated_feedback": "Araimandi depth could not be validated for star scoring (requires a brief upright standing baseline in a steady camera frame before sitting into Araimandi; not penalized).",
+          "suggested_next_action": "Stand upright in frame for 1–2 seconds at the start before bending smoothly into Araimandi so MediaPipe can validate your head-to-hip lowering."
+        },
+        {
+          "criterion_key": "leg_spacing",
+          "criterion_name": "3. Leg Spacing (Three-Finger Gap)",
+          "approved_requirement": "There should be only a three-finger gap between the legs. Do not invent a physical measurement without camera calibration.",
+          "measurement_method": "requires_physical_camera_calibration",
+          "enabled_for_scoring": false,
+          "requires_calibration": true,
+          "calibration_status": "UNMEASURED_UNCALIBRATED_CAMERA",
+          "weight": null,
+          "uncertain_feedback": "Camera is not physically calibrated, so the three-finger leg gap cannot be measured without inventing a physical unit (marked unmeasured, no penalty).",
+          "suggested_next_action": "Check visually that only a three-finger gap separates your feet in Araimandi."
+        },
+        {
+          "criterion_key": "facial_expression",
+          "criterion_name": "4. Facial Expression (Smile & Pleasant Face)",
+          "approved_requirement": "The dancer should smile and maintain a pleasant face throughout the performance, including transitions and pauses. Use MediaPipe face landmarks if reliable; otherwise mark as unmeasured.",
+          "measurement_method": "mediapipe_face_landmarks_if_reliable",
+          "enabled_for_scoring": false,
+          "requires_calibration": true,
+          "calibration_status": "UNMEASURED_NO_FACE_LANDMARKER",
+          "weight": null,
+          "uncertain_feedback": "Reliable MediaPipe face-expression landmarks are not available in Pose-only mode. Marked unmeasured (no penalty).",
+          "suggested_next_action": "Maintain a natural smile and pleasant expression throughout transitions and pauses."
+        },
+        {
+          "criterion_key": "speed_transitions",
+          "criterion_name": "5. Speed Transitions (FastDTW Temporal Alignment)",
+          "approved_requirement": "Speed transitions should be perfect. Use MediaPipe movement landmarks and FastDTW temporal alignment against the reference. Do not confuse timing similarity with technical correctness.",
+          "measurement_method": "mediapipe_fastdtw_temporal_alignment",
+          "enabled_for_scoring": true,
+          "requires_calibration": true,
+          "calibration_status": "CONFIGURABLE_UNTIL_VALIDATED",
+          "fastdtw_radius": 12,
+          "target_min_alignment_score": 0.70,
+          "max_transition_jitter_norm": 0.18,
+          "weight": null,
+          "technical_disclaimer": "FastDTW measures temporal alignment and speed-transition consistency against the reference only—not technical posture correctness.",
+          "positive_feedback": "Smooth speed transitions and temporal pacing aligned cleanly with the reference via FastDTW.",
+          "corrective_feedback": "Speed transitions drifted relative to the reference pacing. Keep transitions between speeds crisp and steady.",
+          "uncertain_feedback": "Movement landmarks were insufficient for reliable FastDTW temporal alignment (not penalized).",
+          "suggested_next_action": "Practice transitioning smoothly across speeds without pausing abruptly between cycles."
+        },
+        {
+          "criterion_key": "spine",
+          "criterion_name": "6. Spine (Straight Spinal Alignment)",
+          "approved_requirement": "The spinal cord must remain straight.",
+          "measurement_method": "mediapipe_pose_spine_verticality",
+          "enabled_for_scoring": true,
+          "requires_calibration": true,
+          "calibration_status": "CONFIGURABLE_UNTIL_VALIDATED",
+          "max_spine_tilt_deg": 10.0,
+          "weight": null,
+          "positive_feedback": "Your spine remained straight and upright throughout the performance.",
+          "corrective_feedback": "Your spine tilted or leaned during the sequence. Keep your back straight from tailbone to neck.",
+          "uncertain_feedback": "Torso landmarks were unclear, so spine alignment could not be reliably measured (not penalized).",
+          "suggested_next_action": "Engage your core and lengthen your spine vertically without leaning forward as you stamp."
+        },
+        {
+          "criterion_key": "head_position",
+          "criterion_name": "7. Head Position (Straight Head Alignment)",
+          "approved_requirement": "The head must remain straight.",
+          "measurement_method": "mediapipe_pose_head_alignment",
+          "enabled_for_scoring": true,
+          "requires_calibration": true,
+          "calibration_status": "CONFIGURABLE_UNTIL_VALIDATED",
+          "max_head_tilt_deg": 10.0,
+          "max_head_offset_ratio": 0.16,
+          "weight": null,
+          "positive_feedback": "Your head stayed straight, centered, and level throughout the movement.",
+          "corrective_feedback": "Your head tilted or shifted off-center during movement. Keep your head straight and gaze level.",
+          "uncertain_feedback": "Head/facial landmarks were unclear, so head alignment could not be measured reliably (not penalized).",
+          "suggested_next_action": "Keep your chin level and gaze straight ahead without tilting your head left or right."
+        }
+      ],
+      "timing_requirements": [
+        {
+          "key": "thalam_sollukattu_sync",
+          "title": "Thalam & Sollukattu Synchronization",
+          "requirement": "Movement must synchronize with Thalam and Sollukattu.",
+          "status": "REQUIRES_VALIDATED_TIMING_INPUT",
+          "note": "Without validated audio beat / Talam click timestamps, video-only MediaPipe + FastDTW cannot verify absolute Thalam beat alignment (not penalized)."
+        }
+      ]
+    },
+    {
+      "lesson_number": 2,
+      "slug": "tatta-adavu-2",
+      "title": "Lesson 2: Tatta Adavu — Step 2",
+      "sollukattu": null,
+      "description": "Locked until teacher-approved evaluation criteria for Lesson 2 are supplied.",
+      "reference_video_filename": "Tatta_Adavu_2.mp4",
+      "status": "LOCKED_AWAITING_CRITERIA",
+      "is_unlocked_by_default": false,
+      "min_stars_to_unlock": 4,
+      "approved_criteria": [],
+      "timing_requirements": []
+    },
+    {
+      "lesson_number": 3,
+      "slug": "tatta-adavu-3",
+      "title": "Lesson 3: Tatta Adavu — Step 3",
+      "sollukattu": null,
+      "description": "Locked until full teacher-approved evaluation criteria for Lesson 3 are supplied.",
+      "reference_video_filename": "Tatta_Adavu_3.mp4",
+      "status": "LOCKED_AWAITING_CRITERIA",
+      "is_unlocked_by_default": false,
+      "min_stars_to_unlock": 4,
+      "approved_criteria": [],
+      "timing_requirements": [
+        {
+          "key": "step3_continuous_alternation",
+          "title": "Step 3 Approved Timing Requirement",
+          "requirement": "No gap between right-leg and left-leg movement. Both movements must be continuous.",
+          "status": "LOCKED_UNTIL_STEP3_CRITERIA_SUPPLIED"
+        }
+      ]
+    },
+    {
+      "lesson_number": 4,
+      "slug": "tatta-adavu-4",
+      "title": "Lesson 4: Tatta Adavu — Step 4",
+      "sollukattu": null,
+      "description": "Locked until teacher-approved evaluation criteria for Lesson 4 are supplied.",
+      "reference_video_filename": "Tatta_Adavu_4.mp4",
+      "status": "LOCKED_AWAITING_CRITERIA",
+      "is_unlocked_by_default": false,
+      "min_stars_to_unlock": 4,
+      "approved_criteria": [],
+      "timing_requirements": []
+    },
+    {
+      "lesson_number": 5,
+      "slug": "tatta-adavu-5",
+      "title": "Lesson 5: Tatta Adavu — Step 5",
+      "sollukattu": null,
+      "description": "Locked until full teacher-approved evaluation criteria for Lesson 5 are supplied.",
+      "reference_video_filename": "Tatta_Adavu_5.mp4",
+      "status": "LOCKED_AWAITING_CRITERIA",
+      "is_unlocked_by_default": false,
+      "min_stars_to_unlock": 4,
+      "approved_criteria": [],
+      "timing_requirements": [
+        {
+          "key": "step5_five_beats_four_counts",
+          "title": "Step 5 Approved Timing Requirement",
+          "requirement": "Five beats over four counts: Beat 1 (1 count), Beat 2 (1 count), Beat 3 (0.5 count), Beat 4 (0.5 count), Beat 5 (1 count).",
+          "beat_counts": [1.0, 1.0, 0.5, 0.5, 1.0],
+          "status": "LOCKED_UNTIL_STEP5_CRITERIA_SUPPLIED"
+        }
+      ]
+    }
+  ]
+}

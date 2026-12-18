@@ -1,0 +1,4 @@
+com.nrityahub.tattaadavu
+string app_name
+style Theme_NrityaHubTattaAdavu
+xml network_security_config
